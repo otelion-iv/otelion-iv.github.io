@@ -409,6 +409,11 @@ function renderAbsen(r, kode, p) {
     hk = 'dup'; box.className = 'res dup flash';
     box.innerHTML = `${pf || '<div class="ic">📅</div>'}<div class="big">Hari ini di luar jadwal acara</div><div class="nm">${esc(nama)}</div><div class="sm">Absen hanya 30 Nov – 4 Des 2026</div>`;
     beep(440, 300);
+  } else if (st === 'nomasuk') {
+    hk = 'bad'; box.className = 'res bad flash';
+    const ses = sesiLabel(r.sesi);
+    box.innerHTML = `${pf || '<div class="ic">✕</div>'}<div class="big">Belum absen masuk hari ini</div><div class="nm">${esc(nama)}</div><div class="sm">Absen ${ses} tidak dicatat karena tidak ada absen masuk. Hubungi koordinator.</div>`;
+    beep(220, 500);
   } else if (st === 'tolak') {
     hk = 'bad'; box.className = 'res bad flash';
     box.innerHTML = `${pf || '<div class="ic">✕</div>'}<div class="big">Ditolak — bukan pemilik tiket</div><div class="nm">${esc(nama)}</div><div class="sm">Tiket ${esc(kode)} tidak dicatat.</div>`;
@@ -462,12 +467,14 @@ function absenLokal(p, kode) {
   out.sesi = active;
   const prev = active === 'masuk' ? (p.status === 'Sudah masuk' ? p.waktu : '') : active === 'siang' ? (p.siang || '') : (p.pulang || '');
   if (prev) { out.status = 'dup'; out.waktu = prev; return out; }
+  // mulai 1 Des: tanpa absen masuk, tidak bisa absen siang/pulang
+  if (active !== 'masuk' && J.masuk && hariIni() >= '2026-12-01' && p.status !== 'Sudah masuk') { out.status = 'nomasuk'; return out; }
   out.status = 'ok'; out.waktu = jam(); return out;
 }
 function absenCepat(p, kode) {
   const r = absenLokal(p, kode);
   // jadwal di HP bisa ketinggalan (baru diubah di spreadsheet): kalau ditolak, pastikan ke server dulu
-  if (r.status === 'luar' || r.status === 'belum' || r.status === 'lewat' || r.status === 'takada') { loadCfg(); return sendAbsen(kode, p); }
+  if (r.status === 'luar' || r.status === 'belum' || r.status === 'lewat' || r.status === 'takada' || r.status === 'nomasuk') { loadCfg(); return sendAbsen(kode, p); }
   renderAbsen(r, kode, p);
   if (r.status === 'ok') {
     api({ action: 'live', kode, pin: PIN, st: r.sesi === 'pulang' ? 'pulang' : 'ok' }).catch(() => {});
