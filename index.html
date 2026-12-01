@@ -86,6 +86,11 @@
   .hist h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0 0 6px}
   .hrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f1ece2;font-size:14px}
   .hrow:last-child{border-bottom:0}
+  .hsearch{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:500 14px Inter,sans-serif;margin:2px 0 8px;background:#fff}
+  .hrow .st{font:700 11px Inter,sans-serif;padding:2px 7px;border-radius:99px;white-space:nowrap}
+  .hrow .st.s1{background:#e3f3e9;color:#1b7a4b}.hrow .st.s2{background:#fff3d6;color:#8a6100}.hrow .st.s3{background:#fbe3e0;color:#b3261e}
+  .sync.warn{display:inline-block;background:#fff3d6;color:#8a6100;border:1px solid #f0d58a;border-radius:8px;padding:4px 10px;font-weight:800;font-size:14px}
+  .sync.ok{color:#1b7a4b;font-weight:700}
   .dot{width:10px;height:10px;border-radius:50%;flex:none}
   .hrow .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
   .hrow .t{color:var(--mute);font:700 12px 'JetBrains Mono',monospace}
@@ -125,7 +130,7 @@
       <div id="res" class="res idle"><div class="ic">◎</div><div class="big">Siap scan</div><div class="sm">Arahkan kamera ke QR tiket peserta · alat scanner Bluetooth juga bisa langsung dipakai</div></div>
       <form class="manual" id="manual"><input id="codeIn" placeholder="atau ketik kode: TKT-XXXXXX" autocapitalize="characters" autocomplete="off"><button class="btn">Cek</button></form>
     </div>
-    <div class="card hist"><h3>Riwayat scan perangkat ini</h3><div id="hist"><div class="sub" style="margin:0">Belum ada scan.</div></div></div>
+    <div class="card hist"><h3>Riwayat scan perangkat ini</h3><input id="hq" class="hsearch" type="search" placeholder="🔍 Cari nama atau kode tiket (semua scan hari ini)" autocomplete="off"><div id="hist"><div class="sub" style="margin:0">Belum ada scan.</div></div></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -208,11 +213,12 @@ function renderStats() {
   $('bar').style.width = p + '%'; $('pct').textContent = p + '% ' + (LOKET ? LOKET.toLowerCase() : 'peserta') + ' sudah hadir';  const K = {};  all.forEach(x => { const r = String(x.kategori || 'Lainnya').trim(); const k = r.length <= 3 ? r.toUpperCase() : r.charAt(0).toUpperCase() + r.slice(1).toLowerCase(); K[k] = K[k] || [0, 0]; K[k][0]++; if (x.status === 'Sudah masuk') K[k][1]++; });  $('kat').innerHTML = Object.keys(K).sort().map(k => { const t = K[k][0], h = K[k][1], s = t - h; return '<div><b>' + esc(k) + '</b> ' + h + '/' + t + '<br>' + (s ? '<span class="ku">kurang ' + s + ' orang</span>' : '<span class="ok">✓ lengkap</span>') + '</div>'; }).join('');
 }
 function renderSync() {
+  try { renderHist(); } catch (e) {}
   const el = $('sync'); if (!el) return;
   const n = QUEUE.length;
-  if (!navigator.onLine) { el.textContent = '● Offline — ' + n + ' scan menunggu dikirim'; el.className = 'sync warn'; }
-  else if (n) { el.textContent = '● Mengirim ' + n + ' scan ke spreadsheet…'; el.className = 'sync warn'; }
-  else if (lastSync) { el.textContent = '● Tersinkron dengan spreadsheet'; el.className = 'sync ok'; }
+  if (!navigator.onLine) { el.textContent = '⏳ Offline — ' + n + ' scan belum terkirim'; el.className = 'sync warn'; }
+  else if (n) { el.textContent = '⏳ ' + n + ' scan belum terkirim — jangan tutup halaman'; el.className = 'sync warn'; }
+  else if (lastSync) { el.textContent = '✓ Semua terkirim ke spreadsheet'; el.className = 'sync ok'; }
   else { el.textContent = '● Memuat data peserta…'; el.className = 'sync'; }
 }
 
@@ -244,7 +250,11 @@ async function flush() {
   sending = false; renderSync();
 }
 setInterval(flush, 4000);
-setInterval(() => { if (!$('app').classList.contains('hide')) syncDB(); }, 12000);
+// sinkron data: tiap 12 detik saat sepi, tiap 60 detik saat masih ada antrian (server fokus mencatat absen)
+setInterval(() => { if ($('app').classList.contains('hide')) return; if (QUEUE.length && Date.now() - lastSync < 60000) return; syncDB(); }, 12000);
+window.addEventListener('beforeunload', e => { if (QUEUE.length) { e.preventDefault(); e.returnValue = 'Masih ada ' + QUEUE.length + ' scan belum terkirim.'; return e.returnValue; } });
+document.addEventListener('input', e => { if (e.target && e.target.id === 'hq') renderHist(); });
+setTimeout(renderHist, 0);
 window.addEventListener('online', () => { renderSync(); flush(); });
 window.addEventListener('offline', renderSync);
 
@@ -275,9 +285,26 @@ $('pinForm').onsubmit = e => {
 
 function addHist(st, nama, kode) {
   const col = (st === 'ok' || st === 'pulang') ? '#1b7a4b' : (st === 'dup' || st === 'duppulang' || st === 'tutup') ? '#d9a441' : '#b3261e';
-  hist.unshift({ col, nama: (nama || 'Tidak terdaftar') + (st === 'tolak' ? ' — DITOLAK' : st === 'pulang' ? ' — PULANG' : ''), kode: kode || '', now: jam() });
-  hist = hist.slice(0, 15);
-  $('hist').innerHTML = hist.map(h => `<div class="hrow"><span class="dot" style="background:${h.col}"></span><span class="n">${esc(h.nama)}</span><span class="t">${esc(h.kode)}</span><span class="t">${h.now}</span></div>`).join('');
+  const e = { tgl: hariIni(), st, col, nama: (nama || 'Tidak terdaftar') + (st === 'tolak' ? ' — DITOLAK' : st === 'pulang' ? ' — PULANG' : ''), kode: kode || '', now: jam() };
+  hist.unshift(e); hist = hist.slice(0, 50);
+  try { const R = LS.get('tiketRiw', []).filter(x => x.tgl === e.tgl); R.push(e); LS.set('tiketRiw', R.slice(-3000)); } catch (err) {}
+  renderHist();
+}
+function renderHist() {
+  const el = $('hist'); if (!el) return;
+  const q = (($('hq') && $('hq').value) || '').trim().toLowerCase();
+  const today = hariIni();
+  let list;
+  if (q) list = LS.get('tiketRiw', []).filter(x => x.tgl === today && (String(x.nama).toLowerCase().includes(q) || String(x.kode).toLowerCase().includes(q))).reverse();
+  else list = hist.length ? hist : LS.get('tiketRiw', []).filter(x => x.tgl === today).slice(-50).reverse();
+  if (!list.length) { el.innerHTML = '<div class="sub" style="margin:0">' + (q ? 'Tidak ada scan yang cocok hari ini.' : 'Belum ada scan.') + '</div>'; return; }
+  const antre = new Set(QUEUE.map(x => x.kode));
+  const gagal = new Set(LS.get('tiketGagal', []).filter(x => x.tgl === today).map(x => x.kode));
+  el.innerHTML = list.slice(0, q ? 300 : 50).map(h => {
+    let b = '';
+    if (h.st === 'ok' || h.st === 'pulang') b = antre.has(h.kode) ? '<span class="st s2">⏳ antre</span>' : gagal.has(h.kode) ? '<span class="st s3">✕ ditolak server</span>' : '<span class="st s1">✓ terkirim</span>';
+    return `<div class="hrow"><span class="dot" style="background:${h.col}"></span><span class="n">${esc(h.nama)}</span>${b}<span class="t">${esc(h.kode)}</span><span class="t">${h.now}</span></div>`;
+  }).join('');
 }
 function show(st, p, kode, waktu) {
   const box = $('res');
