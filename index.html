@@ -224,10 +224,11 @@ async function flush() {
   while (QUEUE.length) {
     const q = QUEUE[0];
     let r;
-    try { r = await api({ action: q.act === 'absen' ? 'absen' : q.act === 'pulang' ? 'pulang' : 'checkin', kode: q.kode, pin: PIN }); } catch (e) { break; }
+    try { r = await api({ action: q.act === 'absen' ? 'absen' : q.act === 'pulang' ? 'pulang' : 'checkin', kode: q.kode, pin: PIN, jam: q.jam }); } catch (e) { break; }
     if (r && r.status === 'pin') { sending = false; return showPin('PIN berubah, masukkan lagi.'); }
     QUEUE.shift(); saveQ();
     if (r && q.act === 'absen' && r.status !== 'ok' && r.status !== 'dup') {
+      try { const G = LS.get('tiketGagal', []); G.push({ tgl: hariIni(), kode: q.kode, nama: r.nama || '', sesi: q.sesi || '', jam: q.jam, status: r.status }); LS.set('tiketGagal', G.slice(-500)); } catch (e) {}
       toast('⚠ ' + (r.nama || q.kode) + ' ditolak server (' + r.status + (r.jam ? ' ' + r.jam : '') + '). Cek jam HP loket.');
       const d = DB[q.kode];
       if (d) { if (q.sesi === 'masuk') { d.status = 'Belum'; d.waktu = ''; } else if (q.sesi === 'siang') d.siang = ''; else if (q.sesi === 'pulang') d.pulang = ''; saveDB(); renderStats(); }
@@ -478,6 +479,7 @@ function absenCepat(p, kode) {
   renderAbsen(r, kode, p);
   if (r.status === 'ok') {
     api({ action: 'live', kode, pin: PIN, st: r.sesi === 'pulang' ? 'pulang' : 'ok' }).catch(() => {});
+    try { const L = LS.get('tiketLog', []); L.push({ tgl: hariIni(), kode, nama: r.nama || '', sesi: r.sesi, jam: r.waktu }); LS.set('tiketLog', L.slice(-2000)); } catch (e) {}
     QUEUE.push({ kode, jam: r.waktu, act: 'absen', sesi: r.sesi }); saveQ(); flush();
   }
 }
