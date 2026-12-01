@@ -226,6 +226,8 @@ async function flush() {
     let r;
     try { r = await api({ action: q.act === 'absen' ? 'absen' : q.act === 'pulang' ? 'pulang' : 'checkin', kode: q.kode, pin: PIN, jam: q.jam }); } catch (e) { break; }
     if (r && r.status === 'pin') { sending = false; return showPin('PIN berubah, masukkan lagi.'); }
+    // server sibuk / error (tanpa status): jangan dibuang, coba lagi nanti
+    if (!r || !r.status) { await new Promise(ok => setTimeout(ok, 1500)); break; }
     QUEUE.shift(); saveQ();
     if (r && q.act === 'absen' && r.status !== 'ok' && r.status !== 'dup') {
       try { const G = LS.get('tiketGagal', []); G.push({ tgl: hariIni(), kode: q.kode, nama: r.nama || '', sesi: q.sesi || '', jam: q.jam, status: r.status }); LS.set('tiketGagal', G.slice(-500)); } catch (e) {}
