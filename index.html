@@ -439,6 +439,10 @@ function renderAbsen(r, kode, p) {
     hk = 'dup'; box.className = 'res dup flash';
     box.innerHTML = `${pf || '<div class="ic">📅</div>'}<div class="big">Hari ini di luar jadwal acara</div><div class="nm">${esc(nama)}</div><div class="sm">Absen hanya 30 Nov – 4 Des 2026</div>`;
     beep(440, 300);
+  } else if (st === 'kas') {
+    hk = 'bad'; box.className = 'res bad flash';
+    box.innerHTML = `${pf || '<div class="ic">🔒</div>'}<div class="big">Absen dikunci</div><div class="nm">${esc(nama)}</div><div class="sm">Belum bayar uang kas. Absen tidak dicatat. Hubungi bendahara/koordinator.</div>`;
+    beep(220, 500);
   } else if (st === 'nomasuk') {
     hk = 'bad'; box.className = 'res bad flash';
     const ses = sesiLabel(r.sesi);
@@ -481,6 +485,7 @@ function hariIdx() {
 }
 function absenLokal(p, kode) {
   const kat = String(p.kategori || '').trim(); const out = { nama: p.nama, kategori: kat, kode };
+  if (CFG && Array.isArray(CFG.kas) && CFG.kas.indexOf(kode) >= 0) { out.status = 'kas'; return out; }
   const di = hariIdx(); if (di < 0) { out.status = 'luar'; return out; }
   const J = ((CFG.jadwal || {})[kat] || [])[di] || {};
   const def = ['masuk', 'siang', 'pulang'].filter(j => J[j]);
@@ -506,6 +511,7 @@ function absenCepat(p, kode) {
   // jadwal di HP bisa ketinggalan (baru diubah di spreadsheet): kalau ditolak, pastikan ke server dulu
   if (r.status === 'luar' || r.status === 'belum' || r.status === 'lewat' || r.status === 'takada' || r.status === 'nomasuk') { loadCfg(); return sendAbsen(kode, p); }
   renderAbsen(r, kode, p);
+  if (r.status === 'kas') { api({ action: 'absen', kode, pin: PIN, jam: jam() }).catch(() => {}); return; }
   if (r.status === 'ok') {
     api({ action: 'live', kode, pin: PIN, st: r.sesi === 'pulang' ? 'pulang' : 'ok' }).catch(() => {});
     try { const L = LS.get('tiketLog', []); L.push({ tgl: hariIni(), kode, nama: r.nama || '', sesi: r.sesi, jam: r.waktu }); LS.set('tiketLog', L.slice(-2000)); } catch (e) {}
