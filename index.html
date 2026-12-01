@@ -295,7 +295,7 @@ function renderHist() {
   const q = (($('hq') && $('hq').value) || '').trim().toLowerCase();
   const today = hariIni();
   let list;
-  if (q) list = LS.get('tiketRiw', []).filter(x => x.tgl === today && (String(x.nama).toLowerCase().includes(q) || String(x.kode).toLowerCase().includes(q))).reverse();
+  if (q) { const w = q.split(/\s+/).filter(Boolean); list = LS.get('tiketRiw', []).filter(x => { if (x.tgl !== today) return false; const t = (x.nama + ' ' + x.kode).toLowerCase(); return w.every(k => t.includes(k)); }).reverse(); }
   else list = hist.length ? hist : LS.get('tiketRiw', []).filter(x => x.tgl === today).slice(-50).reverse();
   if (!list.length) { el.innerHTML = '<div class="sub" style="margin:0">' + (q ? 'Tidak ada scan yang cocok hari ini.' : 'Belum ada scan.') + '</div>'; return; }
   const antre = new Set(QUEUE.map(x => x.kode));
