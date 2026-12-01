@@ -38,6 +38,11 @@
   .one{max-width:440px;margin:0 auto}
   .one canvas{width:100%;display:block;border-radius:22px;box-shadow:0 12px 40px rgba(15,95,55,.18)}
   .one .actions{display:grid;gap:10px;margin-top:16px}
+  .hi{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:0 0 14px;box-shadow:0 4px 18px rgba(15,95,55,.08)}
+  .hit{font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--mute);text-transform:uppercase;text-align:center;margin-bottom:8px}
+  .his{display:flex;gap:8px}.hic{flex:1;border-radius:12px;background:#f4f1ea;padding:8px 4px;text-align:center;display:flex;flex-direction:column;gap:2px;color:#8a8f86}
+  .hic b{font-size:18px;line-height:1.1}.hic span{font-size:12px;font-weight:700}.hic em{font-style:normal;font-size:15px;font-weight:700}.hic.ok{background:#e6f2ea;color:var(--green)}
+  .hif{font-size:11px;color:var(--mute);text-align:center;margin-top:8px}.hiw{text-align:center;color:var(--mute);font-size:14px}
   /* pin */
   .pin{max-width:400px;margin:40px auto;text-align:center}
   .pin .logos{display:flex;align-items:center;justify-content:center;gap:18px;margin-bottom:14px}
@@ -292,9 +297,10 @@ function pilihWA(t){
 // ---------- tampilan satu tiket (peserta) ----------
 async function renderOne(el, t, acara, withShare){
   const A = await assets(); const c = drawTicket(t, acara, A);
-  el.innerHTML = `<div id="cv"></div><div class="actions"><button class="btn full" id="dl">⬇  Download e-ticket</button>
+  el.innerHTML = `${withShare?'':'<div id="hi" class="hi"></div>'}<div id="cv"></div><div class="actions"><button class="btn full" id="dl">⬇  Download e-ticket</button>
     ${withShare?'<button class="btn ghost full" id="cp">🔗  Salin link tiket</button><button class="btn ghost full" id="cl">Tutup</button>':'<div class="msg">Simpan gambar ini dan tunjukkan QR saat registrasi ulang.</div>'}</div>`;
   el.querySelector('#cv').appendChild(c);
+  if(!withShare) renderHI();
   el.querySelector('#dl').onclick = () => download(c, fileName(t));
   if(withShare){
     el.querySelector('#cp').onclick = () => navigator.clipboard.writeText(ticketLink(t.kode)).then(()=>toast('Link tiket disalin'));
@@ -458,11 +464,22 @@ function notif(kind,t,waktu){ const k=String(t.kategori||''), pan=/panitia/i.tes
   try{ const a=new (window.AudioContext||window.webkitAudioContext)(), o=a.createOscillator(), g=a.createGain(); o.frequency.value=kind==='bad'?260:1046; g.gain.value=.05; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+(kind==='bad'?.4:.15)); }catch(e){}
 }
 document.getElementById('ntx').onclick=()=>document.getElementById('nt').classList.remove('show');
+let HI=null;
+function renderHI(){ const el=document.getElementById('hi'); if(!el) return; const r=HI;
+  const tgl=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Jakarta'});
+  if(!r){ el.innerHTML=`<div class="hit">Absen hari ini · ${esc(tgl)}</div><div class="hiw">Memuat status…</div>`; return; }
+  const jam=x=>(String(x||'').match(/\d{1,2}[:.]\d{2}/)||[''])[0];
+  const ses=Array.isArray(r.sesi)?r.sesi:['masuk','pulang'], L={masuk:'Masuk',siang:'Siang',pulang:'Pulang'};
+  const v={masuk:r.masuk?(jam(r.masukJam)||jam(r.waktu)||'✓'):'',siang:jam(r.siang),pulang:jam(r.pulang)};
+  const body=(r.hari===0||!ses.length)?'<div class="hiw">Tidak ada sesi absen hari ini.</div>'
+    :'<div class="his">'+ses.map(k=>`<div class="hic${v[k]?' ok':''}"><b>${v[k]?'✓':'–'}</b><span>${L[k]}</span><em>${v[k]?esc(v[k]):'belum'}</em></div>`).join('')+'</div>';
+  const now=new Date().toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Jakarta'});
+  el.innerHTML=`<div class="hit">Absen hari ini · ${esc(tgl)}</div>${body}<div class="hif">Diperbarui otomatis · dicek ${now}<br>Kalau belum ✓ setelah scan, scan ulang di loket.</div>`; }
 function pantau(t){ let base=null, done=false, inflight=0, fastUntil=Date.now()+2*60000;
   const wake=()=>{ fastUntil=Date.now()+2*60000; };
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') wake(); });
   ['touchstart','click','scroll'].forEach(e=>window.addEventListener(e,wake,{passive:true}));
-  const handle=r=>{ if(!r||r.status!=='ok') return; if(!base){ base=r; return; }
+  const handle=r=>{ if(!r||r.status!=='ok') return; HI=r; renderHI(); if(!base){ base=r; return; }
     const baruTolak=r.tolak>base.tolak+20000; if(r.tolak>base.tolak) base.tolak=r.tolak;
     if(r.pulang&&!base.pulang){ notif('pulang',t,r.pulang); fastUntil=0; }
     else if(!base.masuk&&r.masuk){ notif('ok',t,r.waktu); fastUntil=0; }
