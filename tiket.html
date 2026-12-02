@@ -467,7 +467,7 @@ document.getElementById('ntx').onclick=()=>document.getElementById('nt').classLi
 let HI=null;
 function renderHI(){ const el=document.getElementById('hi'); if(!el) return; const r=HI;
   const tgl=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Jakarta'});
-  if(!r){ el.innerHTML=`<div class="hit">Absen hari ini · ${esc(tgl)}</div><div class="hiw">Memuat status…</div>`; return; }
+  if(!r){ el.innerHTML=`<div class="hit">Absen hari ini · ${esc(tgl)}</div><div class="hiw">Memuat status… (kalau lama, server sedang sibuk — QR tetap bisa dipakai untuk scan)</div>`; return; }
   const jam=x=>(String(x||'').match(/\d{1,2}[:.]\d{2}/)||[''])[0];
   const ses=Array.isArray(r.sesi)?r.sesi:['masuk','pulang'], L={masuk:'Masuk',siang:'Siang',pulang:'Pulang'};
   const nowHM=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Jakarta'});
@@ -489,7 +489,7 @@ function pantau(t){ let base=null, done=false, inflight=0, fastUntil=Date.now()+
   const cek=async()=>{ inflight++; try{ handle(await api({action:'cek',kode:t.kode})); }catch(e){} inflight--; };
   // 1 permintaan per HP; cepat hanya 2 menit setelah layar disentuh, berhenti cepat setelah notifikasi muncul
   const loop=async()=>{ if(done) return; const vis=document.visibilityState==='visible', fast=vis&&Date.now()<fastUntil;
-    if(vis&&!inflight) await cek(); setTimeout(loop, fast?1000:(vis?15000:20000)); };
+    if(vis&&!inflight) await cek(); setTimeout(loop, fast?5000:(vis?60000:90000)); };
   loop();
 }
 function waStat(){const el=document.getElementById('wastat'); if(!el) return; const bisa=LIST.filter(t=>waLink(t.kontak,t,ACARA)).length, sudah=LIST.filter(t=>t.wa).length; el.className='stat'+(sudah>=bisa&&bisa?' g':''); el.innerHTML=`<b>${sudah}<small style="font-size:15px;color:var(--mute)">/${bisa}</small></b><span>Sudah di-WA</span>`;}
