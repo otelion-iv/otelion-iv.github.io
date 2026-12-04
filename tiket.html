@@ -589,31 +589,51 @@ async function buatPDF(){
     const jam=(o,i,si)=>((o.hari[i]||[])[si]||'');
     msg.textContent='Menyusun PDF\u2026';
 
-    const land = idx.length>1;
+    // --- sesi yang benar-benar ada hari itu (ikut Jadwal + data)
+    const LBL=['Masuk','Siang','Pulang'];
+    const _ada={}; const ada=(i,si)=>{ const k=i+'_'+si; if(_ada[k]===undefined) _ada[k]=orang.some(o=>jam(o,i,si)); return _ada[k]; };
+    const jadSes=r.sesi||{}, katAda=[...new Set(orang.map(o=>o.kat))];
+    const KS = idx.map(i=>{ const out=[];
+      for(let si=0;si<3;si++){ const sch=katAda.some(k=>{ const a=(jadSes[k]||[])[i]; return !!(a&&a[si]); });
+        if(sch || ada(i,si)) out.push(si); }
+      return out.length?out:[0]; });
+    const nTime = KS.reduce((a,b)=>a+b.length,0), nd=idx.length, kol=3+nTime;
+    const peserta=(kf==='Peserta')||orang.every(o=>o.kat==='Peserta');
+    const kol3=peserta?'Instansi':(kf?'NIM':'NIM / Instansi');
+    const land = nTime>4;
+
     const doc = new jsPDF({orientation: land?'landscape':'portrait', unit:'mm', format:'a4'});
-    const W = doc.internal.pageSize.getWidth(), M = 10;
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 10;
+    let A={}; try{ A=await assets(); }catch(e){}
+    const wOt=13*774/586, wPr=20, hPr=20*277/700;
+    function pita(){ const t=(W-2*M)/3;
+      doc.setFillColor(139,42,26); doc.rect(M,8.4,t,1.7,'F');
+      doc.setFillColor(217,164,65); doc.rect(M+t,8.4,t,1.7,'F');
+      doc.setFillColor(15,95,55); doc.rect(M+2*t,8.4,t,1.7,'F'); }
+    function logo(y,h){ try{ if(A.otelion) doc.addImage(A.otelion,'PNG',M,y,h*774/586,h); }catch(e){}
+      try{ if(A.pradita) doc.addImage(A.pradita,'PNG',W-M-wPr,y+(h-hPr)/2,wPr,hPr); }catch(e){} }
+    function kaki(){ doc.setDrawColor(GRN[0],GRN[1],GRN[2]); doc.setLineWidth(0.4); doc.line(M,H-9,W-M,H-9);
+      doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(MUT[0],MUT[1],MUT[2]);
+      doc.text('\u00d4TELION IV \u00b7 Heritage Reimagined \u00b7 jam tercatat di sistem absensi', M, H-5);
+      doc.text('Hal. '+doc.internal.getNumberOfPages(), W-M, H-5, {align:'right'}); }
+
+    pita(); logo(12,14);
     doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(GRN[0],GRN[1],GRN[2]);
-    doc.text('Rekap Absensi '+judul, M, 13);
+    doc.text('Rekap Absensi '+judul, M+wOt+5, 19);
     doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(MUT[0],MUT[1],MUT[2]);
-    doc.text(String(ACARA.nama||'OTELION IV')+(ACARA.subjudul?' \u00b7 '+ACARA.subjudul:''), M, 18);
-    doc.text(idx.map(i=>labHari(TGL[i],i)).join('   \u00b7   '), M, 22.5);
+    doc.text(String(ACARA.nama||'OTELION IV')+(ACARA.subjudul?' \u00b7 '+ACARA.subjudul:''), M+wOt+5, 24.2);
+    doc.text(idx.map(i=>labHari(TGL[i],i)).join('   \u00b7   '), M, 32);
     let dib=''; try{ dib=new Date().toLocaleString('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}); }catch(e){ dib=new Date().toISOString().slice(0,16).replace('T',' '); }
-    doc.text('Dibuat '+dib+' WIB \u00b7 '+orang.length+' orang', M, 27);
+    doc.text('Dibuat '+dib+' WIB \u00b7 '+orang.length+' orang', M, 36.5);
 
     // --- ringkasan
-    const sesi=['Masuk','Siang','Pulang'];
-    const _ada={}; const ada=(i,si)=>{ const k=i+'_'+si; if(_ada[k]===undefined) _ada[k]=orang.some(o=>jam(o,i,si)); return _ada[k]; };
-    const rk=sesi.map((nm,si)=>[nm].concat(idx.map(i=>{
-      if(!ada(i,si)) return '\u2013';
-      return orang.filter(o=>jam(o,i,si)).length+' / '+orang.length;
-    })));
-    rk.push(['Lengkap'].concat(idx.map(i=>{
-      const perlu=[0,1,2].filter(si=>ada(i,si));
-      if(!perlu.length) return '\u2013';
-      return orang.filter(o=>perlu.every(si=>jam(o,i,si))).length+' / '+orang.length;
-    })));
+    const sesiPakai=[0,1,2].filter(si=>idx.some((i,k)=>KS[k].indexOf(si)>=0));
+    const rk=sesiPakai.map(si=>[LBL[si]].concat(idx.map((i,k)=>
+      KS[k].indexOf(si)<0 ? '\u2013' : (orang.filter(o=>jam(o,i,si)).length+' / '+orang.length))));
+    rk.push(['Lengkap'].concat(idx.map((i,k)=>
+      orang.filter(o=>KS[k].every(si=>jam(o,i,si))).length+' / '+orang.length)));
     doc.autoTable({
-      startY:31, margin:{left:M,right:M},
+      startY:41, margin:{left:M,right:M,top:20},
       head:[['Sesi'].concat(idx.map(i=>'Day '+(i+1)))], body:rk, theme:'grid',
       styles:{font:'helvetica',fontSize:8,cellPadding:1.6,lineColor:LNC,lineWidth:0.45,halign:'center'},
       headStyles:{fillColor:HD1,textColor:GRN,fontStyle:'bold',lineWidth:0.6,lineColor:GRN},
@@ -622,17 +642,14 @@ async function buatPDF(){
     });
 
     // --- tabel utama
-    const nd=idx.length, kol=3+nd*3;
-    const peserta=(kf==='Peserta')||(orang.every(o=>o.kat==='Peserta'));
-    const kol3=peserta?'Instansi':(kf?'NIM':'NIM / Instansi');
     let head;
     if(nd>1){
       head=[
-        [{content:'No',rowSpan:2},{content:'Nama',rowSpan:2},{content:kol3,rowSpan:2}].concat(idx.map(i=>({content:'Day '+(i+1),colSpan:3,styles:{halign:'center'}}))),
-        [].concat.apply([], idx.map(()=>['Masuk','Siang','Pulang']))
+        [{content:'No',rowSpan:2},{content:'Nama',rowSpan:2},{content:kol3,rowSpan:2}].concat(idx.map((i,k)=>({content:'Day '+(i+1),colSpan:KS[k].length,styles:{halign:'center'}}))),
+        [].concat.apply([], KS.map(arr=>arr.map(si=>LBL[si])))
       ];
     } else {
-      head=[['No','Nama',kol3,'Masuk','Siang','Pulang']];
+      head=[['No','Nama',kol3].concat(KS[0].map(si=>LBL[si]))];
     }
     const body=[]; let kat='', grp='', no=0;
     orang.forEach(o=>{
@@ -642,24 +659,27 @@ async function buatPDF(){
         const n=orang.filter(x=>x.grp===grp && (kf?true:x.kat===kat)).length;
         body.push([{content:grp+'  \u00b7  '+n+' orang',colSpan:kol,styles:{fillColor:HD2,textColor:[80,70,45],fontStyle:'bold',halign:'left'}}]); }
       no++;
-      let baris=[String(no), o.nama, o.nim||o.inst||'\u2013'];
-      idx.forEach(i=>{ for(let si=0;si<3;si++){ baris.push(ada(i,si)?(jam(o,i,si)||'\u2013'):'\u2013'); } });
+      const baris=[String(no), o.nama, o.nim||o.inst||'\u2013'];
+      idx.forEach((i,k)=>{ KS[k].forEach(si=>{ baris.push(jam(o,i,si)||'\u2013'); }); });
       body.push(baris);
     });
-    const tw = land?12.6:26, k3 = peserta?34:22;
-    const lebarNama = Math.max(30, W-2*M-8-k3-nd*3*tw);
+    const k3 = peserta?34:22;
+    let tw = land?12.6:26;
+    let lebarNama = W-2*M-8-k3-nTime*tw;
+    if(lebarNama>95){ tw += (lebarNama-95)/nTime; lebarNama=95; }
+    if(lebarNama<30){ lebarNama=30; tw=(W-2*M-8-k3-30)/nTime; }
     const cs={0:{cellWidth:8,halign:'center'},1:{cellWidth:lebarNama},2:{cellWidth:k3,halign:peserta?'left':'center'}};
     for(let c=3;c<kol;c++) cs[c]={cellWidth:tw, halign:'center'};
     doc.autoTable({
-      startY: doc.lastAutoTable.finalY+5, margin:{left:M,right:M}, head:head, body:body, theme:'grid',
+      startY: doc.lastAutoTable.finalY+5, margin:{left:M,right:M,top:20}, head:head, body:body, theme:'grid',
       styles:{font:'helvetica',fontSize: land?7.2:8,cellPadding:1.3,lineColor:LNC,lineWidth:0.45,overflow:'ellipsize'},
       headStyles:{fillColor:HD1,textColor:GRN,fontStyle:'bold',halign:'center',fontSize: land?7.2:8,lineWidth:0.6,lineColor:GRN},
       columnStyles:cs,
-      didDrawPage:function(d){
-        const h=doc.internal.pageSize.getHeight();
-        doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(MUT[0],MUT[1],MUT[2]);
-        doc.text('ÔTELION IV \u00b7 Rekap absensi \u00b7 jam tercatat di sistem', M, h-5);
-        doc.text('Hal. '+doc.internal.getNumberOfPages(), W-M, h-5, {align:'right'});
+      didDrawPage:function(){
+        if(doc.internal.getNumberOfPages()>1){ pita(); logo(11.5,7.5);
+          doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(GRN[0],GRN[1],GRN[2]);
+          doc.text('Rekap Absensi '+judul, M+7.5*774/586+5, 16.5); }
+        kaki();
       }
     });
 
