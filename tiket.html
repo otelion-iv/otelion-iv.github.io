@@ -539,7 +539,7 @@ function prodiNim(nim){
   return {ord:(p==='CA'?0:p==='Hospar'?1:2), ang:a, lab:p+' 20'+a};
 }
 const GRN=[15,95,55], MUT=[111,115,109], HD1=[227,239,231], HD2=[246,241,228]
-const LNC=[120,126,118];
+const LNC=[88,94,86];
 async function buatPDF(){
   const btn=document.getElementById('pdf'), msg=document.getElementById('pmsg');
   const baku=msg.innerHTML, teks=btn.textContent;
@@ -591,8 +591,8 @@ async function buatPDF(){
     doc.autoTable({
       startY:31, margin:{left:M,right:M},
       head:[['Sesi'].concat(idx.map(i=>'Day '+(i+1)))], body:rk, theme:'grid',
-      styles:{font:'helvetica',fontSize:8,cellPadding:1.6,lineColor:LNC,lineWidth:0.35,halign:'center'},
-      headStyles:{fillColor:HD1,textColor:GRN,fontStyle:'bold',lineWidth:0.5,lineColor:GRN},
+      styles:{font:'helvetica',fontSize:8,cellPadding:1.6,lineColor:LNC,lineWidth:0.45,halign:'center'},
+      headStyles:{fillColor:HD1,textColor:GRN,fontStyle:'bold',lineWidth:0.6,lineColor:GRN},
       columnStyles:{0:{halign:'left',fontStyle:'bold',cellWidth:26}},
       tableWidth: Math.min(26+idx.length*30, W-2*M)
     });
@@ -625,8 +625,8 @@ async function buatPDF(){
     for(let c=3;c<kol;c++) cs[c]={cellWidth: land?12.6:((W-2*M-8-22-62)/3), halign:'center'};
     doc.autoTable({
       startY: doc.lastAutoTable.finalY+5, margin:{left:M,right:M}, head:head, body:body, theme:'grid',
-      styles:{font:'helvetica',fontSize: land?7.2:8,cellPadding:1.3,lineColor:LNC,lineWidth:0.35,overflow:'ellipsize'},
-      headStyles:{fillColor:HD1,textColor:GRN,fontStyle:'bold',halign:'center',fontSize: land?7.2:8,lineWidth:0.5,lineColor:GRN},
+      styles:{font:'helvetica',fontSize: land?7.2:8,cellPadding:1.3,lineColor:LNC,lineWidth:0.45,overflow:'ellipsize'},
+      headStyles:{fillColor:HD1,textColor:GRN,fontStyle:'bold',halign:'center',fontSize: land?7.2:8,lineWidth:0.6,lineColor:GRN},
       columnStyles:cs,
       didDrawPage:function(d){
         const h=doc.internal.pageSize.getHeight();
