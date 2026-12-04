@@ -356,7 +356,7 @@ async function loadAll() {
     <div class="stat o"><b>${LIST.length-hadir}</b><span>Belum hadir</span></div><div class="stat" id="wastat"></div></div>
     <div class="card" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <div style="flex:1;min-width:200px"><b>Download semua e-ticket</b><div class="sub" style="margin:2px 0 0" id="zmsg">${LIST.length} file PNG dalam satu ZIP</div></div>
-      <button class="btn gold" id="zip">⬇  Download ZIP</button></div><div class="card" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>Rekap absen (PDF)</b><div class="sub" style="margin:2px 0 0" id="pmsg">Jam masuk, siang &amp; pulang · dikelompokkan per angkatan.</div></div><select id="ph"><option value="all">Semua hari (Day 1–5)</option>${HARI.map((t,i)=>`<option value="${i}">${esc(labHari(t,i))}</option>`).join('')}</select><select id="pa"><option value="">Semua angkatan</option><option value="23">Angkatan 2023</option><option value="24">Angkatan 2024</option><option value="25">Angkatan 2025</option><option value="26">Angkatan 2026</option></select><select id="pk"><option value="">Semua kategori</option>${kats.map(k=>`<option>${esc(k)}</option>`).join('')}</select><button class="btn" id="pdf">⬇  Download PDF</button></div>    <div class="card" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">      <div style="flex:1;min-width:200px"><b>Reset kehadiran untuk hari berikutnya</b><div class="sub" style="margin:2px 0 0">Status semua peserta kembali "Belum". Data kehadiran sebelumnya otomatis disimpan di tab "Riwayat" spreadsheet.</div></div>      <button class="btn ghost" id="reset">↺  Reset kehadiran</button></div>
+      <button class="btn gold" id="zip">⬇  Download ZIP</button></div><div class="card" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>Rekap absen (PDF)</b><div class="sub" style="margin:2px 0 0" id="pmsg">Jam masuk, siang &amp; pulang · dikelompokkan per angkatan.</div></div><select id="ph"><option value="all">Semua hari (Day 1–5)</option>${HARI.map((t,i)=>`<option value="${i}">${esc(labHari(t,i))}</option>`).join('')}</select><select id="pa"><option value="">Semua angkatan</option><option value="23">Angkatan 2023</option><option value="24">Angkatan 2024</option><option value="25">Angkatan 2025</option><option value="26">Angkatan 2026</option></select><select id="pk"><option value="">Semua kategori</option>${kats.map(k=>`<option>${esc(k)}</option>`).join('')}</select><select id="pl"><option value="">Semua lomba</option></select><button class="btn" id="pdf">⬇  Download PDF</button></div>    <div class="card" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">      <div style="flex:1;min-width:200px"><b>Reset kehadiran untuk hari berikutnya</b><div class="sub" style="margin:2px 0 0">Status semua peserta kembali "Belum". Data kehadiran sebelumnya otomatis disimpan di tab "Riwayat" spreadsheet.</div></div>      <button class="btn ghost" id="reset">↺  Reset kehadiran</button></div>
     <div class="card" style="margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>Tambah peserta baru</b><div class="sub" style="margin:2px 0 0">Isi nama, kategori &amp; nomor WhatsApp — langsung masuk spreadsheet dan dapat tiket.</div></div><button class="btn" id="addBtn">＋ Tambah peserta</button></div>
     <div class="card"><div class="tools"><input id="q" placeholder="Cari nama atau kode…"><select id="fk"><option value="">Semua kategori</option>${kats.map(k=>`<option>${esc(k)}</option>`).join('')}</select>
       <select id="fs"><option value="">Semua status</option><option value="in">Sudah hadir</option><option value="out">Belum hadir</option><option value="wa0">Belum di-WA</option><option value="wa1">Sudah di-WA</option></select></div>
@@ -365,6 +365,7 @@ async function loadAll() {
   renderList();
   document.getElementById('addBtn').onclick = () => bukaForm(null);
   document.getElementById('pdf').onclick = buatPDF;
+  ['pl','pk'].forEach(id=>{ const el=document.getElementById(id); if(el){ el.addEventListener('mousedown',siapLomba); el.addEventListener('focus',siapLomba); } });
   document.getElementById('reset').onclick = async () => { const ketik = prompt('PERHATIAN: semua absen HARI INI (panitia, peserta, mahasiswa) akan dikosongkan jadi "Belum". Data lama disimpan di tab Riwayat.\n\nKetik RESET untuk melanjutkan:'); if (String(ketik || '').trim().toUpperCase() !== 'RESET') { if (ketik !== null) toast('Reset dibatalkan — ketik RESET untuk melanjutkan'); return; } const b = document.getElementById('reset'); b.disabled = true; b.textContent = 'Mereset…'; try { const r = await api({ action: 'reset', pin: PIN }); if (!r || !r.ok) throw new Error('gagal'); toast('Selesai — ' + r.arsip + ' data kehadiran disimpan ke Riwayat'); loadAll(); } catch (e) { toast('Gagal reset, coba lagi'); b.disabled = false; b.textContent = '↺  Reset kehadiran'; } };  document.getElementById('zip').onclick = async () => {
     const btn = document.getElementById('zip'), m = document.getElementById('zmsg'); btn.disabled = true;
     const A = await assets(); const zip = new JSZip();
@@ -523,7 +524,27 @@ const HARI = ['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
 const KATORD = ['Panitia','Mahasiswa','Peserta'];
 function labHari(t,i){ try{ return 'Day '+(i+1)+' \u00b7 '+new Date(t+'T12:00:00+07:00').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Jakarta'}); }catch(e){ return 'Day '+(i+1); } }
 function loadJS(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=()=>res(); s.onerror=()=>rej(new Error('gagal memuat pustaka PDF')); document.head.appendChild(s); }); }
-let PDFLIB=null;
+let PDFLIB=null, REKAP=null, REKAPT=0;
+async function getRekap(segar){
+  if(REKAP && !segar && Date.now()-REKAPT<120000) return REKAP;
+  const r = await api({action:'rekap',pin:PIN});
+  if(!r || r.status!=='ok' || !Array.isArray(r.orang)) throw new Error('Data rekap tidak terbaca \u2014 cek PIN atau koneksi');
+  REKAP=r; REKAPT=Date.now(); isiLomba(r); return r;
+}
+function isiLomba(r){
+  const el=document.getElementById('pl'); if(!el || el.dataset.ok) return;
+  const set=[...new Set(r.orang.map(o=>String(o[5]||'').trim()).filter(Boolean))].sort();
+  if(!set.length) return;
+  const kini=el.value;
+  el.innerHTML='<option value="">Semua lomba</option>'+set.map(x=>`<option>${esc(x)}</option>`).join('');
+  el.value=kini; el.dataset.ok='1';
+}
+function siapLomba(){
+  const el=document.getElementById('pl'), m=document.getElementById('pmsg');
+  if(!el || el.dataset.ok || el.dataset.load) return;
+  el.dataset.load='1'; const baku=m.innerHTML; m.textContent='Memuat daftar lomba\u2026';
+  getRekap().then(()=>{ m.innerHTML=baku; }).catch(()=>{ m.textContent='Daftar lomba gagal dimuat \u2014 tombol PDF tetap bisa dipakai'; el.dataset.load=''; });
+}
 async function needPDF(){
   if(PDFLIB) return PDFLIB;
   if(!(window.jspdf&&window.jspdf.jsPDF)) await loadJS('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
@@ -545,23 +566,26 @@ async function buatPDF(){
   const baku=msg.innerHTML, teks=btn.textContent;
   const hs=document.getElementById('ph').value, kf=document.getElementById('pk').value;
   const af=(document.getElementById('pa')||{}).value||'';
+  const lf=(document.getElementById('pl')||{}).value||'';
   btn.disabled=true; btn.textContent='Menyiapkan\u2026'; msg.textContent='Mengambil data absen dari server\u2026';
   try{
-    const [jsPDF,r] = await Promise.all([needPDF(), api({action:'rekap',pin:PIN})]);
-    if(!r || r.status!=='ok' || !Array.isArray(r.orang)) throw new Error('Data rekap tidak terbaca \u2014 cek PIN atau koneksi');
+    const [jsPDF,r] = await Promise.all([needPDF(), getRekap(true)]);
     const TGL = (r.tanggal && r.tanggal.length) ? r.tanggal : HARI;
     const idx = (hs==='all') ? TGL.map((x,i)=>i) : [Math.max(0,Math.min(TGL.length-1,Number(hs)||0))];
     let orang = r.orang.map(o=>{
-      const p=prodiNim(o[3]);
+      const p=prodiNim(o[3]), lom=String(o[5]||'').trim();
       return {kode:o[0], nama:String(o[1]||'').trim(), kat:o[2], nim:String(o[3]||''),
-              hari:String(o[4]||'').split(';').map(x=>x.split('|')), ord:p.ord, ang:p.ang, grp:p.lab};
+              hari:String(o[4]||'').split(';').map(x=>x.split('|')),
+              lomba:lom, inst:String(o[6]||'').trim(),
+              ord:p.ord, ang:p.ang, grp:(o[2]==='Peserta' ? (lom||'Tanpa kategori lomba') : p.lab)};
     }).filter(o=>o.kode);
     if(kf) orang=orang.filter(o=>o.kat===kf);
     if(af) orang=orang.filter(o=>o.ang===af);
+    if(lf) orang=orang.filter(o=>o.lomba===lf);
     if(!orang.length) throw new Error('Tidak ada peserta untuk pilihan itu');
-    const judul=(kf||'Semua Kategori')+(af?' Angkatan 20'+af:'');
+    const judul=(lf?('Lomba '+lf):(kf||'Semua Kategori'))+(af?' Angkatan 20'+af:'')+((lf&&kf&&kf!=='Peserta')?' \u00b7 '+kf:'');
     const ko=k=>{const i=KATORD.indexOf(k); return i<0?9:i;};
-    orang.sort((a,b)=> ko(a.kat)-ko(b.kat) || a.ord-b.ord || (a.ang<b.ang?-1:a.ang>b.ang?1:0) || a.nama.localeCompare(b.nama,'id'));
+    orang.sort((a,b)=> ko(a.kat)-ko(b.kat) || a.ord-b.ord || (a.ang<b.ang?-1:a.ang>b.ang?1:0) || (a.grp<b.grp?-1:a.grp>b.grp?1:0) || a.nama.localeCompare(b.nama,'id'));
     const jam=(o,i,si)=>((o.hari[i]||[])[si]||'');
     msg.textContent='Menyusun PDF\u2026';
 
@@ -599,14 +623,16 @@ async function buatPDF(){
 
     // --- tabel utama
     const nd=idx.length, kol=3+nd*3;
+    const peserta=(kf==='Peserta')||(orang.every(o=>o.kat==='Peserta'));
+    const kol3=peserta?'Instansi':(kf?'NIM':'NIM / Instansi');
     let head;
     if(nd>1){
       head=[
-        [{content:'No',rowSpan:2},{content:'Nama',rowSpan:2},{content:'NIM',rowSpan:2}].concat(idx.map(i=>({content:'Day '+(i+1),colSpan:3,styles:{halign:'center'}}))),
+        [{content:'No',rowSpan:2},{content:'Nama',rowSpan:2},{content:kol3,rowSpan:2}].concat(idx.map(i=>({content:'Day '+(i+1),colSpan:3,styles:{halign:'center'}}))),
         [].concat.apply([], idx.map(()=>['Masuk','Siang','Pulang']))
       ];
     } else {
-      head=[['No','Nama','NIM','Masuk','Siang','Pulang']];
+      head=[['No','Nama',kol3,'Masuk','Siang','Pulang']];
     }
     const body=[]; let kat='', grp='', no=0;
     orang.forEach(o=>{
@@ -616,13 +642,14 @@ async function buatPDF(){
         const n=orang.filter(x=>x.grp===grp && (kf?true:x.kat===kat)).length;
         body.push([{content:grp+'  \u00b7  '+n+' orang',colSpan:kol,styles:{fillColor:HD2,textColor:[80,70,45],fontStyle:'bold',halign:'left'}}]); }
       no++;
-      let baris=[String(no), o.nama, o.nim||'\u2013'];
+      let baris=[String(no), o.nama, o.nim||o.inst||'\u2013'];
       idx.forEach(i=>{ for(let si=0;si<3;si++){ baris.push(ada(i,si)?(jam(o,i,si)||'\u2013'):'\u2013'); } });
       body.push(baris);
     });
-    const lebarNama = land ? (W-2*M-8-22-nd*3*12.6) : 62;
-    const cs={0:{cellWidth:8,halign:'center'},1:{cellWidth:lebarNama>30?lebarNama:30},2:{cellWidth:22,halign:'center'}};
-    for(let c=3;c<kol;c++) cs[c]={cellWidth: land?12.6:((W-2*M-8-22-62)/3), halign:'center'};
+    const tw = land?12.6:26, k3 = peserta?34:22;
+    const lebarNama = Math.max(30, W-2*M-8-k3-nd*3*tw);
+    const cs={0:{cellWidth:8,halign:'center'},1:{cellWidth:lebarNama},2:{cellWidth:k3,halign:peserta?'left':'center'}};
+    for(let c=3;c<kol;c++) cs[c]={cellWidth:tw, halign:'center'};
     doc.autoTable({
       startY: doc.lastAutoTable.finalY+5, margin:{left:M,right:M}, head:head, body:body, theme:'grid',
       styles:{font:'helvetica',fontSize: land?7.2:8,cellPadding:1.3,lineColor:LNC,lineWidth:0.45,overflow:'ellipsize'},
@@ -637,7 +664,8 @@ async function buatPDF(){
     });
 
     const namaHari = (hs==='all') ? ('Day 1-'+TGL.length) : ('Day '+(idx[0]+1));
-    doc.save('Rekap Absen OTELION IV - '+(kf||'Semua')+(af?' 20'+af:'')+' - '+namaHari+'.pdf');
+    const nf=(lf?lf.replace(/[^A-Za-z0-9 ]+/g,' ').trim():(kf||'Semua'))+(af?' 20'+af:'');
+    doc.save('Rekap Absen OTELION IV - '+nf+' - '+namaHari+'.pdf');
     msg.innerHTML=baku; toast('PDF selesai diunduh');
   }catch(e){
     msg.textContent='Gagal: '+(e && e.message ? e.message : 'coba lagi');
