@@ -666,7 +666,7 @@ async function buatPDF(){
     const k3 = peserta?34:22;
     let tw = land?12.6:26;
     let lebarNama = W-2*M-8-k3-nTime*tw;
-    if(lebarNama>95){ tw += (lebarNama-95)/nTime; lebarNama=95; }
+    if(lebarNama>95){ const add=Math.min((lebarNama-95)/nTime, Math.max(0,28-tw)); if(add>0){ tw+=add; lebarNama-=add*nTime; } }
     if(lebarNama<30){ lebarNama=30; tw=(W-2*M-8-k3-30)/nTime; }
     const cs={0:{cellWidth:8,halign:'center'},1:{cellWidth:lebarNama},2:{cellWidth:k3,halign:peserta?'left':'center'}};
     for(let c=3;c<kol;c++) cs[c]={cellWidth:tw, halign:'center'};
