@@ -275,7 +275,16 @@ function waNums(kontak){
   });
   return out.map(n=>n.startsWith('0')?'62'+n.slice(1):n.startsWith('8')?'62'+n:n).filter((n,i,a)=>n.length>=9&&n.length<=15&&a.indexOf(n)===i);
 }
+const SURVEY_URL = 'https://forms.gle/6HDJeoWXEix3wazj8';
+function pesanSurvey(){
+  return 'Halo, teman-teman peserta OTELION IV 2026! \ud83d\udc4b\ud83c\udffb'
+    + '\n\nTerima kasih banyak atas partisipasi dan antusiasmenya dalam mengikuti OTELION IV 2026. Kami ingin meminta sedikit waktu kalian untuk mengisi survey kepuasan peserta sebagai bahan evaluasi dan pengembangan OTELION ke depannya.'
+    + '\n\nSurvey ini hanya membutuhkan waktu singkat untuk diisi. Setiap feedback dari kalian sangat berarti bagi kami!'
+    + '\n\n\ud83d\udd17 ' + SURVEY_URL
+    + '\n\nTerima kasih atas waktu dan feedback-nya! Sampai jumpa di OTELION berikutnya! \u2728';
+}
 function waLinkNum(num, t, acara){
+  if(String(t.kategori||'').toLowerCase()==='peserta') return 'https://wa.me/' + num + '?text=' + encodeURIComponent(pesanSurvey());
   const msg = `Halo ${t.nama}, berikut e-ticket kamu untuk ${acara.nama||'ÔTELION IV'}:\n${ticketLink(t.kode)}\n\nKode tiket: ${t.kode}\nTips biar registrasi cepat:\n• Download/screenshot tiket ini sebelum datang\n• Naikkan kecerahan layar saat QR di-scan\n• Kalau QR sulit terbaca, sebutkan kode tiket ke panitia\n\nSampai jumpa!`;
   return 'https://wa.me/' + num + '?text=' + encodeURIComponent(msg);
 }
